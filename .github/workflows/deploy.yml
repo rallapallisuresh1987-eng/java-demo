@@ -1,0 +1,110 @@
+
+name: Deploy Java Application to Google VM
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+env:
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  REGION: us-central1
+  REPOSITORY: java-app-repo
+  IMAGE: java-app
+
+jobs:
+  build-and-deploy:
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+
+      # 1. Checkout GitHub repository
+      - name: Checkout source code
+        uses: actions/checkout@v6
+
+      # 2. Configure Java
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 3. Build Java application
+      - name: Build Java application
+        run: mvn clean package -DskipTests
+
+      # 4. Authenticate with Google Cloud
+      - name: Authenticate Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+
+      # 5. Setup Google Cloud SDK
+      - name: Setup Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3
+
+      # 6. Authenticate Docker with Artifact Registry
+      - name: Configure Docker authentication
+        run: |
+          gcloud auth configure-docker \
+            ${{ env.REGION }}-docker.pkg.dev \
+            --quiet
+
+      # 7. Build Docker image
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:${{ github.sha }} \
+            -t $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:latest .
+
+      # 8. Push Docker image to Artifact Registry
+      - name: Push Docker image
+        run: |
+          docker push \
+            $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:${{ github.sha }}
+
+          docker push \
+            $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:latest
+
+      # 9. Deploy application to Google Compute Engine VM
+      - name: Deploy to Google VM
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            set -e
+
+            IMAGE="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.IMAGE }}:${{ github.sha }}"
+
+            echo "Pulling latest Java Docker image"
+
+            sudo docker pull "$IMAGE"
+
+            echo "Stopping old container"
+
+            sudo docker stop java-container || true
+
+            sudo docker rm java-container || true
+
+            echo "Starting new Java container"
+
+            sudo docker run -d \
+              --name java-container \
+              --restart unless-stopped \
+              -p 8080:8080 \
+              "$IMAGE"
+
+            echo "Deployment completed successfully"
+
+            sudo docker ps
