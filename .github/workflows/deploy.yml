@@ -37,9 +37,13 @@ jobs:
           java-version: '17'
           cache: maven
 
-      # 3. Build Java application
+      # 3. Build java application
       - name: Build Java application
-        run: mvn clean package -DskipTests
+        run: |
+          cd java-demo
+          chmod +x mvnw
+          ./mvnw clean package -DskipTests
+
 
       # 4. Authenticate with Google Cloud
       - name: Authenticate Google Cloud
