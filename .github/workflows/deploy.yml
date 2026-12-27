@@ -96,5 +96,5 @@ jobs:
             docker rm java-container || true
             echo "Starting new Java container"
             docker run -d --name java-container --restart unless-stopped -p 8080:8080 "$IMAGE"
-
-            sudo docker ps
+            docker ps
+            Deployment successfull
