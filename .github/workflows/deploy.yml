@@ -109,7 +109,6 @@ jobs:
               --restart unless-stopped \
               -p 8080:8080 \
               "$IMAGE"
-
             echo "Deployment completed successfully"
 
             sudo docker ps
