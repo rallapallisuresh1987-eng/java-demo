@@ -94,17 +94,17 @@ jobs:
 
             echo "Pulling latest Java Docker image"
 
-            sudo docker pull "$IMAGE"
+            docker pull "$IMAGE"
 
             echo "Stopping old container"
 
-            sudo docker stop java-container || true
+            docker stop java-container || true
 
-            sudo docker rm java-container || true
+            docker rm java-container || true
 
             echo "Starting new Java container"
 
-            sudo docker run -d \
+            docker run -d \
               --name java-container \
               --restart unless-stopped \
               -p 8080:8080 \
