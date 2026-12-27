@@ -76,7 +76,6 @@ jobs:
         run: |
           docker push \
             $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:${{ github.sha }}
-
           docker push \
             $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:latest
 
@@ -89,26 +88,13 @@ jobs:
           key: ${{ secrets.VM_SSH_KEY }}
           script: |
             set -e
-
             IMAGE="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.IMAGE }}:${{ github.sha }}"
-
             echo "Pulling latest Java Docker image"
-
             docker pull "$IMAGE"
-
             echo "Stopping old container"
-
             docker stop java-container || true
-
             docker rm java-container || true
-
             echo "Starting new Java container"
-
-            docker run -d \
-              --name java-container \
-              --restart unless-stopped \
-              -p 8080:8080 \
-              "$IMAGE"
-            echo "Deployment completed successfully"
+            docker run -d --name java-container --restart unless-stopped -p 8080:8080 "$IMAGE"
 
             sudo docker ps
